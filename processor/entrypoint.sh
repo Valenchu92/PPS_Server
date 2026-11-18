@@ -23,7 +23,7 @@ run_periodic() {
 
 # --- Tareas Periódicas (Segundo Plano) ---
 run_periodic "download_cloud.py"  10800 "Rclone Cloud Sync" &
-run_periodic "calculate_metrics.py" 3600 "Meteorology Engine" &
+run_periodic "calculate_metrics.py" 900 "Meteorology Engine" &
 run_periodic "fetch_goes.py"        600 "GOES Fetcher" &
 run_periodic "fetch_smn.py"        1200 "SMN Fetcher" &
 run_periodic "fetch_owm.py"        1800 "OWM Fetcher" &
@@ -54,13 +54,13 @@ do
             python3 /app/filter_smn_prediction.py "$NEWFILE" &
         elif [[ "$NEWFILE" == *.txt || "$NEWFILE" == *.zip ]]; then
             echo "-> Dispatching SMN Filter..."
-            python3 /app/filter_smn.py "$NEWFILE" &
+            (python3 /app/filter_smn.py "$NEWFILE" && python3 /app/calculate_metrics.py) &
         elif [[ "$NEWFILE" == *owm_pred*.json ]]; then
             echo "-> Dispatching OWM Prediction Filter..."
             python3 /app/filter_owm_prediction.py "$NEWFILE" &
         elif [[ "$NEWFILE" == *.json ]]; then
             echo "-> Dispatching OWM Filter..."
-            python3 /app/filter_owm.py "$NEWFILE" &
+            (python3 /app/filter_owm.py "$NEWFILE" && python3 /app/calculate_metrics.py) &
         fi
     fi
 done

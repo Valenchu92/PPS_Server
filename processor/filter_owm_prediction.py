@@ -61,7 +61,37 @@ def parse_owm_prediction(filepath):
             print(f"-> {len(pts)} pronósticos 5d OWM ingestados en InfluxDB exitosamente.")
         except Exception as e:
             print(f"Error escribiendo en InfluxDB: {e}")
-            
+
+        # Recuperar pronósticos pasados del día desde InfluxDB para tener las 24 hs completas (8 puntos)
+        try:
+            query_api = client.query_api()
+            q = f'''
+            from(bucket: "{bucket}")
+                |> range(start: -36h)
+                |> filter(fn: (r) => r["_measurement"] == "owm_5d_prediction")
+                |> filter(fn: (r) => r["location"] == "Rio Cuarto")
+                |> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
+            '''
+            tables = query_api.query(q)
+            history_pts = {}
+            for table in tables:
+                for record in table.records:
+                    time_iso = record.get_time().strftime("%Y-%m-%dT%H:%M:%SZ")
+                    history_pts[time_iso] = {
+                        "time": time_iso,
+                        "temperature": float(record.values.get("temperature", 0)),
+                        "precipitation": float(record.values.get("precipitation", 0)),
+                        "wind_speed": float(record.values.get("wind_speed", 0))
+                    }
+            # Combinar: puntos históricos ya guardados en InfluxDB + nuevas predicciones (las nuevas prevalecen)
+            merged = history_pts.copy()
+            for p in front_data:
+                merged[p["time"]] = p
+            front_data = sorted(merged.values(), key=lambda x: x["time"])
+            print(f"-> Se completaron {len(front_data)} puntos OWM para la visualización del día completo.")
+        except Exception as q_err:
+            print(f"Advertencia al consultar histórico OWM en InfluxDB: {q_err}")
+
         client.close()
 
     try:

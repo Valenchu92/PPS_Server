@@ -606,12 +606,22 @@ footer .container {
 .alert-text {
     display: flex;
     flex-direction: column;
+    gap: 4px;
+}
+
+.alert-state-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    font-weight: 600;
 }
 
 #alert-status {
     font-weight: 800;
     font-size: 18px;
     color: var(--white);
+    line-height: 1.2;
 }
 
 #alert-condition {
@@ -629,6 +639,24 @@ footer .container {
     padding: 10px;
     border-radius: 8px;
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.proj-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.proj-semaphore {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
 }
 
 .proj-item label {
@@ -636,6 +664,8 @@ footer .container {
     font-size: 9px;
     color: var(--text-secondary);
     text-transform: uppercase;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
 }
 
 .proj-item span {

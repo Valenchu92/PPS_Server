@@ -25,6 +25,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const alertCondition = document.getElementById('alert-condition');
     const proj1h = document.getElementById('proj-1h');
     const proj2h = document.getElementById('proj-2h');
+    const proj1hSemaphore = document.getElementById('proj-1h-semaphore');
+    const proj2hSemaphore = document.getElementById('proj-2h-semaphore');
 
     let animationInterval = null;
     let isAnimating = false;
@@ -78,11 +80,23 @@ document.addEventListener('DOMContentLoaded', () => {
         if (provider === 'smn') {
             document.getElementById('smn-forecast-content').classList.remove('hidden');
             document.getElementById('owm-forecast-content').classList.add('hidden');
-            if (smnPredChartObj) smnPredChartObj.update();
+            if (smnPredDataCache && smnPredDataCache.length > 0) {
+                currentSelectedSmnDay = getLocalDateKey(smnPredDataCache[0].time);
+                renderSmnDaySelector();
+                updatePredChart(smnPredChartObj, smnPredDataCache, currentSmnTab, currentSelectedSmnDay);
+            } else if (smnPredChartObj) {
+                smnPredChartObj.update();
+            }
         } else {
             document.getElementById('owm-forecast-content').classList.remove('hidden');
             document.getElementById('smn-forecast-content').classList.add('hidden');
-            if (owmPredChartObj) owmPredChartObj.update();
+            if (owmPredDataCache && owmPredDataCache.length > 0) {
+                currentSelectedOwmDay = getLocalDateKey(owmPredDataCache[0].time);
+                renderOwmDaySelector();
+                updatePredChart(owmPredChartObj, owmPredDataCache, currentOwmTab, currentSelectedOwmDay);
+            } else if (owmPredChartObj) {
+                owmPredChartObj.update();
+            }
         }
     }
 
@@ -196,11 +210,19 @@ document.addEventListener('DOMContentLoaded', () => {
         // Set projections
         if (proj1h) {
             const lvl1 = data.severity_1h || 0;
-            proj1h.textContent = levels[lvl1] ? levels[lvl1].txt : levels[0].txt;
+            const cfg1 = levels[lvl1] || levels[0];
+            proj1h.textContent = cfg1.txt;
+            if (proj1hSemaphore) {
+                proj1hSemaphore.className = 'proj-semaphore ' + cfg1.color;
+            }
         }
         if (proj2h) {
             const lvl2 = data.severity_2h || 0;
-            proj2h.textContent = levels[lvl2] ? levels[lvl2].txt : levels[0].txt;
+            const cfg2 = levels[lvl2] || levels[0];
+            proj2h.textContent = cfg2.txt;
+            if (proj2hSemaphore) {
+                proj2hSemaphore.className = 'proj-semaphore ' + cfg2.color;
+            }
         }
     }
 
@@ -236,13 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 owmPredDataCache = data.predictions;
                 if (owmPredDataCache && owmPredDataCache.length > 0) {
                     if (!currentSelectedOwmDay) {
-                        // Pick first local day with at least 4 time-slots (avoids nearly-empty today)
-                        const owmGroups = {};
-                        owmPredDataCache.forEach(p => {
-                            const k = getLocalDateKey(p.time);
-                            owmGroups[k] = (owmGroups[k] || 0) + 1;
-                        });
-                        currentSelectedOwmDay = (Object.entries(owmGroups).find(([, c]) => c >= 4) || Object.entries(owmGroups)[0])?.[0];
+                        currentSelectedOwmDay = getLocalDateKey(owmPredDataCache[0].time);
                     }
                     renderOwmDaySelector();
                     updatePredChart(owmPredChartObj, owmPredDataCache, currentOwmTab, currentSelectedOwmDay);
