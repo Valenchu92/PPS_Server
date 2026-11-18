@@ -1,7 +1,7 @@
 import sys
 import os
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from influxdb_client import Point, WritePrecision
 from influxdb_client.client.write_api import SYNCHRONOUS
 from utils import get_influx_client
@@ -65,9 +65,18 @@ def parse_owm_prediction(filepath):
         # Recuperar pronósticos pasados del día desde InfluxDB para tener las 24 hs completas (8 puntos)
         try:
             query_api = client.query_api()
+            # Consultar desde el inicio del día actual en hora local (UTC-3)
+            # Para asegurar no traer días anteriores (como el día de ayer), calculamos las 00:00 local en UTC
+            now_utc = datetime.utcnow()
+            local_offset_hours = 3 # Argentina UTC-3
+            now_local = now_utc - timedelta(hours=local_offset_hours)
+            start_today_local = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+            start_today_utc = start_today_local + timedelta(hours=local_offset_hours)
+            start_iso = start_today_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+
             q = f'''
             from(bucket: "{bucket}")
-                |> range(start: -36h)
+                |> range(start: {start_iso})
                 |> filter(fn: (r) => r["_measurement"] == "owm_5d_prediction")
                 |> filter(fn: (r) => r["location"] == "Rio Cuarto")
                 |> pivot(rowKey:["_time"], columnKey: ["_field"], valueColumn: "_value")
@@ -83,12 +92,17 @@ def parse_owm_prediction(filepath):
                         "precipitation": float(record.values.get("precipitation", 0)),
                         "wind_speed": float(record.values.get("wind_speed", 0))
                     }
-            # Combinar: puntos históricos ya guardados en InfluxDB + nuevas predicciones (las nuevas prevalecen)
+            # Combinar: puntos históricos de hoy ya guardados en InfluxDB + nuevas predicciones (las nuevas prevalecen)
             merged = history_pts.copy()
             for p in front_data:
                 merged[p["time"]] = p
-            front_data = sorted(merged.values(), key=lambda x: x["time"])
-            print(f"-> Se completaron {len(front_data)} puntos OWM para la visualización del día completo.")
+
+            # Filtrar para no incluir ningún punto previo al día actual (hora local)
+            front_data = [
+                p for p in sorted(merged.values(), key=lambda x: x["time"])
+                if p["time"] >= start_iso
+            ]
+            print(f"-> Se completaron {len(front_data)} puntos OWM a partir de hoy {start_today_local.strftime('%Y-%m-%d')}.")
         except Exception as q_err:
             print(f"Advertencia al consultar histórico OWM en InfluxDB: {q_err}")
 

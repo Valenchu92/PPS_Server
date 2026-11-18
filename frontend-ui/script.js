@@ -81,7 +81,9 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('smn-forecast-content').classList.remove('hidden');
             document.getElementById('owm-forecast-content').classList.add('hidden');
             if (smnPredDataCache && smnPredDataCache.length > 0) {
-                currentSelectedSmnDay = getLocalDateKey(smnPredDataCache[0].time);
+                const todayKey = getLocalDateKey(new Date());
+                const validDay = smnPredDataCache.find(p => getLocalDateKey(p.time) >= todayKey);
+                currentSelectedSmnDay = validDay ? getLocalDateKey(validDay.time) : getLocalDateKey(smnPredDataCache[0].time);
                 renderSmnDaySelector();
                 updatePredChart(smnPredChartObj, smnPredDataCache, currentSmnTab, currentSelectedSmnDay);
             } else if (smnPredChartObj) {
@@ -91,7 +93,9 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('owm-forecast-content').classList.remove('hidden');
             document.getElementById('smn-forecast-content').classList.add('hidden');
             if (owmPredDataCache && owmPredDataCache.length > 0) {
-                currentSelectedOwmDay = getLocalDateKey(owmPredDataCache[0].time);
+                const todayKey = getLocalDateKey(new Date());
+                const validDay = owmPredDataCache.find(p => getLocalDateKey(p.time) >= todayKey);
+                currentSelectedOwmDay = validDay ? getLocalDateKey(validDay.time) : getLocalDateKey(owmPredDataCache[0].time);
                 renderOwmDaySelector();
                 updatePredChart(owmPredChartObj, owmPredDataCache, currentOwmTab, currentSelectedOwmDay);
             } else if (owmPredChartObj) {
@@ -239,9 +243,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await res.json();
                 smnPredDataCache = data.predictions;
                 if (smnPredDataCache && smnPredDataCache.length > 0) {
-                    if (!currentSelectedSmnDay) {
-                        currentSelectedSmnDay = getLocalDateKey(smnPredDataCache[0].time);
-                    }
+                    const todayKey = getLocalDateKey(new Date());
+                    const validDay = smnPredDataCache.find(p => getLocalDateKey(p.time) >= todayKey);
+                    currentSelectedSmnDay = validDay ? getLocalDateKey(validDay.time) : getLocalDateKey(smnPredDataCache[0].time);
                     renderSmnDaySelector();
                     updatePredChart(smnPredChartObj, smnPredDataCache, currentSmnTab, currentSelectedSmnDay);
                     document.getElementById('third-party-forecast-card').style.display = 'block';
@@ -257,9 +261,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 const data = await res.json();
                 owmPredDataCache = data.predictions;
                 if (owmPredDataCache && owmPredDataCache.length > 0) {
-                    if (!currentSelectedOwmDay) {
-                        currentSelectedOwmDay = getLocalDateKey(owmPredDataCache[0].time);
-                    }
+                    const todayKey = getLocalDateKey(new Date());
+                    const validDay = owmPredDataCache.find(p => getLocalDateKey(p.time) >= todayKey);
+                    currentSelectedOwmDay = validDay ? getLocalDateKey(validDay.time) : getLocalDateKey(owmPredDataCache[0].time);
                     renderOwmDaySelector();
                     updatePredChart(owmPredChartObj, owmPredDataCache, currentOwmTab, currentSelectedOwmDay);
                     document.getElementById('third-party-forecast-card').style.display = 'block';
@@ -365,9 +369,15 @@ document.addEventListener('DOMContentLoaded', () => {
         const selector = document.getElementById(selectorId);
         if (!selector || !dataCache) return;
 
+        // Determinar la fecha local de hoy (YYYY-MM-DD)
+        const todayKey = getLocalDateKey(new Date());
+
         const days = {};
         dataCache.forEach(p => {
             const dayKey = getLocalDateKey(p.time);
+            // Descartar días anteriores al día actual
+            if (dayKey < todayKey) return;
+
             if (!days[dayKey]) {
                 const date = new Date(p.time);
                 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -550,9 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const obsDate = new Date(timeString);
             const timeStr = obsDate.toLocaleTimeString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', hour12: false, hour: '2-digit', minute: '2-digit' });
             dataSource.innerHTML = `Fuente: ${data.source === 'smn' ? 'SMN Argentina' : 'OpenWeatherMap'}<br><small>Obs: ${timeStr} Local</small>`;
-            
-            // Match prediction tab to current data source
-            switchProviderTab(data.source === 'smn' ? 'smn' : 'owm');
+            // La pestaña predeterminada es siempre SMN; no se fuerza el cambio según el origen del clima actual
         }
 
         // Update icon based on OWM icon or description
